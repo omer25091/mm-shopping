@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MM shoping — Pi Marketplace</title>
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    body { background: #f4f6f9; color: #1f2937; padding-bottom: 40px; }
+    header {
+      background: linear-gradient(135deg, #4f1d75, #7e22ce);
+      color: #fff;
+      padding: 20px;
+      text-align: center;
+    }
+    header h1 { font-size: 1.8rem; margin-bottom: 6px; }
+    header p { font-size: 0.95rem; opacity: 0.92; }
+    .container { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+    .top-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; background: #fff; padding: 14px 18px; border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px;
+    }
+    .btn {
+      background: #7e22ce; color: #fff; border: none; padding: 10px 16px;
+      border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.92rem;
+    }
+    .btn:hover { background: #6b21a8; }
+    .btn-secondary { background: #0f766e; }
+    .btn-secondary:hover { background: #115e59; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px;
+    }
+    .card {
+      background: #fff; border-radius: 12px; padding: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .badge {
+      display: inline-block; background: #f3e8ff; color: #6b21a8;
+      font-size: 0.75rem; font-weight: bold; padding: 4px 8px; border-radius: 6px; margin-bottom: 10px;
+    }
+    .card h3 { font-size: 1.1rem; margin-bottom: 6px; }
+    .card p { font-size: 0.88rem; color: #4b5563; margin-bottom: 12px; }
+    .price { font-size: 1.15rem; font-weight: bold; color: #4f1d75; margin-bottom: 12px; }
+    .cart-box {
+      margin-top: 24px; background: #fff; padding: 18px; border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .cart-box h2 { font-size: 1.2rem; margin-bottom: 12px; }
+    #status { margin-top: 12px; font-size: 0.9rem; color: #0f766e; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MM shoping</h1>
+    <p>Simple Pi Testnet &amp; Community Shopping Storefront</p>
+  </header>
+
+  <div class="container">
+    <div class="top-bar">
+      <div id="user-info">Status: Not signed in with Pi</div>
+      <button class="btn" onclick="signInWithPi()">Connect Pi Wallet</button>
+    </div>
+
+    <div class="grid" id="products"></div>
+
+    <div class="cart-box">
+      <h2>Shopping Cart (<span id="cart-count">0</span> items)</h2>
+      <p id="cart-items">No items selected yet.</p>
+      <p class="price" style="margin-top:10px;">Total: <span id="cart-total">0</span> Pi</p>
+      <button class="btn btn-secondary" onclick="checkoutDemo()">Proceed to Order</button>
+      <div id="status"></div>
+    </div>
+  </div>
+
+  <script>
+    const Pi = window.Pi;
+    if (Pi) {
+      Pi.init({ version: "2.0", sandbox: true });
+    }
+
+    const products = [
+      { id: 1, tag: "Daily Goods", name: "Solar Lantern & Charger", desc: "Reliable portable light for home and farm use.", price: 2.5 },
+      { id: 2, tag: "Agriculture", name: "Seed & Farm Starter Pack", desc: "Quality seeds and basic tools for small plots.", price: 4.0 },
+      { id: 3, tag: "Essentials", name: "Household Bundle", desc: "Everyday practical items packaged for quick delivery.", price: 3.0 }
+    ];
+
+    let cart = [];
+
+    function renderProducts() {
+      const el = document.getElementById("products");
+      el.innerHTML = products.map(p => `
+        <div class="card">
+          <div>
+            <span class="badge">${p.tag}</span>
+            <h3>${p.name}</h3>
+            <p>${p.desc}</p>
+          </div>
+          <div>
+            <div class="price">${p.price} Pi</div>
+            <button class="btn" style="width:100%;" onclick="addToCart(${p.id})">Add to Cart</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function addToCart(id) {
+      const item = products.find(p => p.id === id);
+      if (item) {
+        cart.push(item);
+        updateCart();
+      }
+    }
+
+    function updateCart() {
+      document.getElementById("cart-count").textContent = cart.length;
+      if (cart.length === 0) {
+        document.getElementById("cart-items").textContent = "No items selected yet.";
+        document.getElementById("cart-total").textContent = "0";
+        return;
+      }
+      document.getElementById("cart-items").textContent = cart.map(i => i.name).join(", ");
+      const total = cart.reduce((sum, i) => sum + i.price, 0);
+      document.getElementById("cart-total").textContent = total.toFixed(2);
+    }
+
+    async function signInWithPi() {
+      const statusEl = document.getElementById("status");
+      if (!Pi) {
+        statusEl.textContent = "Open this link inside Pi Browser to connect Pi SDK.";
+        return;
+      }
+      try {
+        const scopes = ["username", "payments"];
+        const auth = await Pi.authenticate(scopes, onIncompletePaymentFound);
+        document.getElementById("user-info").textContent = "Connected: @" + auth.user.username;
+        statusEl.textContent = "Pi authentication succeeded.";
+      } catch (err) {
+        statusEl.textContent = "Sign-in cancelled or not in Pi Browser.";
+      }
+    }
+
+    function onIncompletePaymentFound(payment) {
+      console.log("Incomplete payment:", payment);
+    }
+
+    function checkoutDemo() {
+      const statusEl = document.getElementById("status");
+      if (cart.length === 0) {
+        statusEl.textContent = "Please add at least one item to the cart first.";
+        return;
+      }
+      const total = cart.reduce((sum, i) => sum + i.price, 0).toFixed(2);
+      statusEl.textContent = `Order summary ready (${total} Pi). Next step: connect server payment approval for live Pi Testnet payments.`;
+    }
+
+    renderProducts();
+  </script>
+</body>
+</html>
